@@ -1,3 +1,4 @@
+
 -- ============================================================
 -- CSE 340 SERVICE NETWORK DATABASE
 -- Complete Database Setup
@@ -70,7 +71,28 @@ CREATE TABLE IF NOT EXISTS users (
 
 
 -- ============================================================
--- 6. INSERT ORGANIZATIONS
+-- 6. PROJECT VOLUNTEERS TABLE (W06)
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS project_volunteers (
+    volunteer_id SERIAL PRIMARY KEY,
+
+    user_id INTEGER NOT NULL
+        REFERENCES users(user_id)
+        ON DELETE CASCADE,
+
+    project_id INTEGER NOT NULL
+        REFERENCES project(project_id)
+        ON DELETE CASCADE,
+
+    signup_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE (user_id, project_id)
+);
+
+
+-- ============================================================
+-- 7. INSERT ORGANIZATIONS
 -- ============================================================
 
 INSERT INTO organization (
@@ -106,7 +128,7 @@ WHERE NOT EXISTS (
 
 
 -- ============================================================
--- 7. INSERT CATEGORIES
+-- 8. INSERT CATEGORIES
 -- ============================================================
 
 INSERT INTO category (name)
@@ -119,7 +141,7 @@ ON CONFLICT (name) DO NOTHING;
 
 
 -- ============================================================
--- 8. INSERT PROJECTS
+-- 9. INSERT PROJECTS
 -- ============================================================
 
 INSERT INTO project (
@@ -164,7 +186,7 @@ WHERE NOT EXISTS (
 
 
 -- ============================================================
--- 9. INSERT USER ROLES
+-- 10. INSERT USER ROLES
 -- ============================================================
 
 INSERT INTO roles (role_name, role_description)
@@ -175,7 +197,7 @@ ON CONFLICT (role_name) DO NOTHING;
 
 
 -- ============================================================
--- 10. ASSIGN DEDICATED ADMIN TESTING ACCOUNT
+-- 11. ASSIGN DEDICATED ADMIN TESTING ACCOUNT
 -- ============================================================
 
 -- The admin account must first be registered through the website.
@@ -204,7 +226,7 @@ WHERE users.email = 'admin@example.com';
 
 
 -- ============================================================
--- 11. INDEXES
+-- 12. INDEXES
 -- ============================================================
 
 CREATE INDEX IF NOT EXISTS idx_project_organization
@@ -219,9 +241,15 @@ ON project(project_date);
 CREATE INDEX IF NOT EXISTS idx_users_role
 ON users(role_id);
 
+CREATE INDEX IF NOT EXISTS idx_project_volunteers_user
+ON project_volunteers(user_id);
+
+CREATE INDEX IF NOT EXISTS idx_project_volunteers_project
+ON project_volunteers(project_id);
+
 
 -- ============================================================
--- 12. DATABASE VERIFICATION
+-- 13. DATABASE VERIFICATION
 -- ============================================================
 
 SELECT 'Organizations' AS table_name, COUNT(*) AS total_records
@@ -245,11 +273,16 @@ FROM roles
 UNION ALL
 
 SELECT 'Users', COUNT(*)
-FROM users;
+FROM users
+
+UNION ALL
+
+SELECT 'Project Volunteers', COUNT(*)
+FROM project_volunteers;
 
 
 -- ============================================================
--- 13. VERIFY PROJECTS PER ORGANIZATION
+-- 14. VERIFY PROJECTS PER ORGANIZATION
 -- ============================================================
 
 SELECT
@@ -264,7 +297,7 @@ ORDER BY o.organization_id;
 
 
 -- ============================================================
--- 14. VERIFY PROJECT, ORGANIZATION AND CATEGORY RELATIONSHIPS
+-- 15. VERIFY PROJECT, ORGANIZATION AND CATEGORY RELATIONSHIPS
 -- ============================================================
 
 SELECT
@@ -280,6 +313,24 @@ INNER JOIN organization o
 INNER JOIN category c
     ON p.category_id = c.category_id
 ORDER BY p.project_id;
+
+
+-- ============================================================
+-- 16. VERIFY PROJECT VOLUNTEERS
+-- ============================================================
+
+SELECT
+    pv.volunteer_id,
+    u.name AS volunteer_name,
+    u.email,
+    p.name AS project_name,
+    pv.signup_date
+FROM project_volunteers pv
+INNER JOIN users u
+    ON pv.user_id = u.user_id
+INNER JOIN project p
+    ON pv.project_id = p.project_id
+ORDER BY pv.signup_date DESC;
 
 
 -- ============================================================
