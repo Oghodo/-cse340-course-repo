@@ -20,6 +20,10 @@ import {
     getAllOrganizations
 } from '../models/organizations.js';
 
+import {
+    getProjectsByVolunteer
+} from '../models/volunteers.js';
+
 // Number of upcoming projects to display.
 const NUMBER_OF_UPCOMING_PROJECTS = 5;
 
@@ -92,13 +96,31 @@ const showProjectDetailsPage = async (req, res, next) => {
         }
 
         const categories = await getCategoriesByProjectId(id);
+
+        // Check whether the logged-in user has volunteered
+        // for this project.
+        let isVolunteer = false;
+
+        if (req.session && req.session.user) {
+            const userId = req.session.user.user_id;
+
+            const volunteerProjects = await getProjectsByVolunteer(userId);
+
+            isVolunteer = volunteerProjects.some(
+                volunteerProject =>
+                    Number(volunteerProject.project_id) === Number(id)
+            );
+        }
+
         const title = project.title;
 
         res.render('project', {
             title,
             project,
-            categories
+            categories,
+            isVolunteer
         });
+
     } catch (error) {
         console.error('Error displaying project details:', error);
         next(error);

@@ -7,6 +7,12 @@ import {
     getAllUsers
 } from '../models/users.js';
 
+import {
+    addVolunteer,
+    removeVolunteer,
+    getProjectsByVolunteer
+} from '../models/volunteers.js';
+
 // Display the registration form
 const showUserRegistrationForm = (req, res) => {
     res.render('register', { title: 'Register' });
@@ -17,14 +23,11 @@ const processUserRegistrationForm = async (req, res) => {
     const { name, email, password } = req.body;
 
     try {
-        // Hash the password before storing it
         const salt = await bcrypt.genSalt(10);
         const passwordHash = await bcrypt.hash(password, salt);
 
-        // Create the user in the database
         await createUser(name, email, passwordHash);
 
-        // Redirect after successful registration
         req.flash('success', 'Registration successful! Please log in.');
         return res.redirect('/login');
 
@@ -52,14 +55,12 @@ const processLoginForm = async (req, res) => {
             return res.redirect('/login');
         }
 
-        // Regenerate session ID after successful authentication
         req.session.regenerate((error) => {
             if (error) {
                 console.error('Error regenerating session:', error);
                 return res.redirect('/login');
             }
 
-            // Store authenticated user information in the new session
             req.session.user = user;
 
             req.flash('success', 'Login successful!');
@@ -68,7 +69,6 @@ const processLoginForm = async (req, res) => {
                 console.log('User logged in successfully:', user.user_id);
             }
 
-            // Save session before redirecting
             req.session.save((saveError) => {
                 if (saveError) {
                     console.error('Error saving session:', saveError);
@@ -109,36 +109,94 @@ const requireLogin = (req, res, next) => {
 };
 
 /**
- * Middleware factory to require a specific role for route access.
+ * Middleware factory to require a specific role.
  */
 const requireRole = (role) => {
     return (req, res, next) => {
-        // Check if user is logged in
         if (!req.session || !req.session.user) {
             req.flash('error', 'You must be logged in to access this page.');
             return res.redirect('/login');
         }
 
-        // Check if user's role matches the required role
         if (req.session.user.role_name !== role) {
             req.flash('error', 'You do not have permission to access this page.');
             return res.redirect('/dashboard');
         }
 
-        // User has the required role
         next();
     };
 };
 
 // Display the user's dashboard
-const showDashboard = (req, res) => {
-    const user = req.session.user;
+const showDashboard = async (req, res, next) => {
+    try {
+        const user = req.session.user;
 
-    res.render('dashboard', {
-        title: 'Dashboard',
-        name: user.name,
-        email: user.email
-    });
+        const projects = await getProjectsByVolunteer(user.user_id);
+
+        res.render('dashboard', {
+            title: 'Dashboard',
+            name: user.name,
+            email: user.email,
+            projects
+        });
+
+    } catch (error) {
+        console.error('Error displaying dashboard:', error);
+        next(error);
+    }
+};
+
+/**
+ * Register a logged-in user as a project volunteer.
+ */
+const processVolunteerRegistration = async (req, res, next) => {
+    try {
+        const userId = req.session.user.user_id;
+        const projectId = req.params.projectId;
+
+        const result = await addVolunteer(userId, projectId);
+
+        if (result) {
+            req.flash('success', 'You are now volunteering for this project!');
+        } else {
+            req.flash('info', 'You are already volunteering for this project.');
+        }
+
+        return res.redirect(`/project/${projectId}`);
+
+    } catch (error) {
+        console.error('Error registering volunteer:', error);
+        next(error);
+    }
+};
+
+/**
+ * Remove a user from a project's volunteer list.
+ */
+const processVolunteerRemoval = async (req, res, next) => {
+    try {
+        const userId = req.session.user.user_id;
+        const projectId = req.params.projectId;
+
+        const result = await removeVolunteer(userId, projectId);
+
+        if (result) {
+            req.flash('success', 'You have successfully removed yourself as a volunteer.');
+        } else {
+            req.flash('info', 'You were not registered for this project.');
+        }
+
+        if (req.body.returnTo === 'dashboard') {
+            return res.redirect('/dashboard');
+        }
+
+        return res.redirect(`/project/${projectId}`);
+
+    } catch (error) {
+        console.error('Error removing volunteer:', error);
+        next(error);
+    }
 };
 
 /**
@@ -169,5 +227,7 @@ export {
     requireLogin,
     requireRole,
     showDashboard,
-    showUsers
+    showUsers,
+    processVolunteerRegistration,
+    processVolunteerRemoval
 };

@@ -44,7 +44,9 @@ import {
     requireLogin,
     requireRole,
     showDashboard,
-    showUsers
+    showUsers,
+    processVolunteerRegistration,
+    processVolunteerRemoval
 } from './controllers/usersController.js';
 
 import { testErrorPage } from './controllers/errors.js';
@@ -70,6 +72,19 @@ router.get('/logout', processLogout);
 
 // Dashboard route - Login required
 router.get('/dashboard', requireLogin, showDashboard);
+
+// Volunteer registration and removal routes
+router.post(
+    '/project/:projectId/volunteer',
+    requireLogin,
+    processVolunteerRegistration
+);
+
+router.post(
+    '/project/:projectId/remove-volunteer',
+    requireLogin,
+    processVolunteerRemoval
+);
 
 // Registered users page - Login and Admin required
 router.get('/users', requireLogin, requireRole('admin'), showUsers);
